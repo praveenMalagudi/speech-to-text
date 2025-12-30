@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Professional real-time speech-to-text transcription">
+  <title>Professional Speech-to-Text</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%);
+      color: white;
+      padding: 30px 20px;
+      min-height: 100vh;
+    }
+
+    .card {
+      background: rgba(30, 30, 30, 0.95);
+      backdrop-filter: blur(10px);
+      padding: 40px;
+      border-radius: 20px;
+      width: 100%;
+      max-width: 700px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    h2 {
+      font-size: 2rem;
+      margin-bottom: 10px;
+      background: linear-gradient(135deg, #00ff88 0%, #00d4ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* Status and Controls Header */
+    .header-section {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    #status {
+      font-size: 0.95rem;
+      color: #aaa;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #666;
+      display: inline-block;
+      transition: all 0.3s;
+    }
+
+    .status-indicator.active {
+      background: #00ff88;
+      box-shadow: 0 0 10px #00ff88;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.5;
+      }
+    }
+
+    /* Volume Meter */
+    #meter {
+      width: 100%;
+      height: 12px;
+      background: #1a1a1a;
+      border-radius: 6px;
+      margin: 20px 0;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid #333;
+    }
+
+    #fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #00ff88 0%, #00d4ff 100%);
+      transition: width 0.1s ease;
+      box-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+    }
+
+    /* Text Display */
+    #display-area {
+      min-height: 250px;
+      max-height: 400px;
+      padding: 25px;
+      background: #0d0d0d;
+      border-radius: 12px;
+      margin: 20px 0;
+      font-size: 1.3rem;
+      line-height: 1.8;
+      text-align: left;
+      border: 1px solid #222;
+      overflow-y: auto;
+      position: relative;
+      scroll-behavior: smooth;
+    }
+
+    #display-area::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    #display-area::-webkit-scrollbar-track {
+      background: #1a1a1a;
+      border-radius: 4px;
+    }
+
+    #display-area::-webkit-scrollbar-thumb {
+      background: #333;
+      border-radius: 4px;
+    }
+
+    #display-area::-webkit-scrollbar-thumb:hover {
+      background: #444;
+    }
+
+    #display-area.empty::before {
+      content: 'Your transcription will appear here...';
+      color: #444;
+      font-style: italic;
+      font-size: 1.1rem;
+    }
+
+    .final {
+      color: #ffffff;
+      word-wrap: break-word;
+    }
+
+    .interim {
+      color: #00ff88;
+      font-style: italic;
+      opacity: 0.8;
+    }
+
+    /* Button Styles */
+    .button-group {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 20px;
+    }
+
+    button {
+      padding: 16px 35px;
+      font-size: 1.05rem;
+      cursor: pointer;
+      border: none;
+      border-radius: 50px;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+      position: relative;
+      overflow: hidden;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    #btn-start {
+      background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+      color: white;
+    }
+
+    #btn-stop {
+      background: linear-gradient(135deg, #ff4444 0%, #cc0000 100%);
+      color: white;
+      display: none;
+    }
+
+    #btn-clear {
+      background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+      color: white;
+      padding: 12px 25px;
+      font-size: 0.95rem;
+    }
+
+    #btn-copy {
+      background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%);
+      color: white;
+      padding: 12px 25px;
+      font-size: 0.95rem;
+    }
+
+    .secondary-buttons {
+      display: flex;
+      gap: 10px;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      background: #28a745;
+      color: white;
+      padding: 15px 25px;
+      border-radius: 8px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.3s ease;
+      z-index: 1000;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Word Count */
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 15px;
+      padding: 12px 20px;
+      background: #0d0d0d;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      color: #888;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stat-value {
+      color: #00ff88;
+      font-weight: 600;
+    }
+
+    @media (max-width: 600px) {
+      .card {
+        padding: 25px;
+      }
+
+      h2 {
+        font-size: 1.5rem;
+      }
+
+      #display-area {
+        font-size: 1.1rem;
+        min-height: 200px;
+      }
+
+      button {
+        padding: 14px 28px;
+        font-size: 1rem;
+      }
+
+      .button-group {
+        flex-direction: column;
+      }
+
+      .secondary-buttons {
+        width: 100%;
+      }
+
+      #btn-clear,
+      #btn-copy {
+        flex: 1;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="card">
+    <h2>Speech-to-Text</h2>
+
+    <div class="header-section">
+      <div id="status">
+        <span class="status-indicator"></span>
+        <span id="status-text">Ready to start</span>
+      </div>
+    </div>
+
+    <!-- Volume Meter -->
+    <div id="meter">
+      <div id="fill"></div>
+    </div>
+
+    <!-- Transcription Display -->
+    <div id="display-area" class="empty">
+      <span id="final-span" class="final"></span>
+      <span id="interim-span" class="interim"></span>
+    </div>
+
+    <!-- Statistics -->
+    <div class="stats">
+      <div class="stat-item">
+        <span>Words:</span>
+        <span class="stat-value" id="word-count">0</span>
+      </div>
+      <div class="stat-item">
+        <span>Characters:</span>
+        <span class="stat-value" id="char-count">0</span>
+      </div>
+    </div>
+
+    <!-- Control Buttons -->
+    <div class="button-group">
+      <button id="btn-start">Start Listening</button>
+      <button id="btn-stop">Stop Listening</button>
+    </div>
+
+    <div class="button-group">
+      <div class="secondary-buttons">
+        <button id="btn-clear">Clear Text</button>
+        <button id="btn-copy">Copy to Clipboard</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // DOM Elements
+    const btnStart = document.getElementById('btn-start');
+    const btnStop = document.getElementById('btn-stop');
+    const btnClear = document.getElementById('btn-clear');
+    const btnCopy = document.getElementById('btn-copy');
+    const statusText = document.getElementById('status-text');
+    const statusIndicator = document.querySelector('.status-indicator');
+    const finalSpan = document.getElementById('final-span');
+    const interimSpan = document.getElementById('interim-span');
+    const displayArea = document.getElementById('display-area');
+    const fill = document.getElementById('fill');
+    const wordCount = document.getElementById('word-count');
+    const charCount = document.getElementById('char-count');
+    const toast = document.getElementById('toast');
+
+    // State Management
+    let recognition;
+    let isListening = false;
+    let audioContext = null;
+    let mediaStream = null;
+    let restartTimeout = null;
+    let finalTranscript = '';
+    let lastActivityTime = Date.now();
+    let heartbeatInterval = null;
+    let activityCheckInterval = null;
+
+    // Initialize Speech Recognition
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      showToast("Web Speech API is not supported. Please use Chrome or Edge.", "error");
+      btnStart.disabled = true;
+    } else {
+      setupRecognition();
+    }
+
+    function setupRecognition() {
+      recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+      recognition.maxAlternatives = 3; // Get multiple alternatives for better accuracy
+
+      recognition.onstart = () => {
+        console.log('Recognition started');
+        isListening = true;
+        updateUI('listening');
+        startVolumeMeter();
+      };
+
+      recognition.onresult = (event) => {
+        let interimTranscript = '';
+
+        // Update activity timestamp
+        lastActivityTime = Date.now();
+        console.log('📝 Received result at', new Date().toLocaleTimeString());
+
+        // Process all results
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+
+          if (event.results[i].isFinal) {
+            // Add final result
+            finalTranscript += transcript + ' ';
+            finalSpan.textContent = finalTranscript;
+            displayArea.classList.remove('empty');
+
+            // Auto-scroll to bottom
+            displayArea.scrollTop = displayArea.scrollHeight;
+
+            // Update statistics
+            updateStats();
+          } else {
+            // Show interim results
+            interimTranscript += transcript;
+          }
+        }
+
+        // Update interim display
+        interimSpan.textContent = interimTranscript;
+
+        // Auto-scroll for interim results too
+        if (interimTranscript) {
+          displayArea.scrollTop = displayArea.scrollHeight;
+        }
+      };
+
+      recognition.onerror = (event) => {
+        console.error('Recognition error:', event.error);
+
+        // Handle different error types
+        switch (event.error) {
+          case 'no-speech':
+            console.log('No speech detected - restarting session...');
+            // Force a restart to keep the connection fresh
+            try { recognition.stop(); } catch (e) { }
+            break;
+
+          case 'audio-capture':
+            showToast('Microphone error. Please check permissions.', 'error');
+            stopListening();
+            break;
+
+          case 'not-allowed':
+            showToast('Microphone access denied. Please allow permissions.', 'error');
+            stopListening();
+            break;
+
+          case 'network':
+            showToast('Network error. Restarting...', 'warning');
+            // Will auto-restart via onend
+            break;
+
+          case 'aborted':
+            // Normal when stopping manually
+            break;
+
+          default:
+            console.log('Error:', event.error, '- attempting to continue...');
+          // Most errors can be recovered by restarting
+        }
+      };
+
+      recognition.onend = () => {
+        console.log('Recognition ended');
+
+        // Auto-restart if still supposed to be listening
+        if (isListening) {
+          console.log('Auto-restarting recognition...');
+
+          // Add a small delay to prevent immediate restart issues
+          clearTimeout(restartTimeout);
+          restartTimeout = setTimeout(() => {
+            if (isListening) {
+              try {
+                recognition.start();
+              } catch (err) {
+                console.error('Restart error:', err);
+                // Try again after a longer delay
+                setTimeout(() => {
+                  if (isListening) {
+                    try {
+                      recognition.start();
+                    } catch (e) {
+                      console.error('Failed to restart:', e);
+                      stopListening();
+                      showToast('Recognition stopped. Please restart manually.', 'error');
+                    }
+                  }
+                }, 1000);
+              }
+            }
+          }, 50); // Reduced delay for faster recovery
+        }
+      };
+    }
+
+    // Start Listening
+    function startListening() {
+      try {
+        recognition.start();
+        lastActivityTime = Date.now();
+        startHeartbeat();
+      } catch (err) {
+        console.error('Start error:', err);
+        if (err.name === 'InvalidStateError') {
+          // Already running, just update UI
+          isListening = true;
+          updateUI('listening');
+          startHeartbeat();
+        } else {
+          showToast('Failed to start recognition. Please try again.', 'error');
+        }
+      }
+    }
+
+    // Stop Listening
+    function stopListening() {
+      isListening = false;
+      clearTimeout(restartTimeout);
+      stopHeartbeat();
+
+      try {
+        recognition.stop();
+      } catch (err) {
+        console.error('Stop error:', err);
+      }
+
+      updateUI('stopped');
+      cleanupAudioContext();
+    }
+
+    // Update UI State
+    function updateUI(state) {
+      if (state === 'listening') {
+        statusText.textContent = 'Listening... Speak now!';
+        statusIndicator.classList.add('active');
+        btnStart.style.display = 'none';
+        btnStop.style.display = 'block';
+      } else {
+        statusText.textContent = 'Ready to start';
+        statusIndicator.classList.remove('active');
+        btnStart.style.display = 'block';
+        btnStop.style.display = 'none';
+        fill.style.width = '0%';
+      }
+    }
+
+    // Volume Meter with Proper Cleanup
+    async function startVolumeMeter() {
+      try {
+        // Clean up any existing context first
+        cleanupAudioContext();
+
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const analyser = audioContext.createAnalyser();
+        const microphone = audioContext.createMediaStreamSource(mediaStream);
+        const scriptProcessor = audioContext.createScriptProcessor(2048, 1, 1);
+
+        analyser.smoothingTimeConstant = 0.8;
+        analyser.fftSize = 1024;
+
+        microphone.connect(analyser);
+        analyser.connect(scriptProcessor);
+        scriptProcessor.connect(audioContext.destination);
+
+        scriptProcessor.onaudioprocess = () => {
+          if (!isListening) {
+            cleanupAudioContext();
+            return;
+          }
+
+          const array = new Uint8Array(analyser.frequencyBinCount);
+          analyser.getByteFrequencyData(array);
+
+          let values = 0;
+          for (let i = 0; i < array.length; i++) {
+            values += array[i];
+          }
+
+          const average = values / array.length;
+          fill.style.width = Math.min(average * 2, 100) + "%";
+        };
+      } catch (err) {
+        console.error("Microphone access error:", err);
+        showToast('Could not access microphone for volume meter.', 'warning');
+      }
+    }
+
+    // Cleanup Audio Context
+    function cleanupAudioContext() {
+      if (audioContext) {
+        try {
+          audioContext.close();
+        } catch (e) {
+          console.error('Error closing audio context:', e);
+        }
+        audioContext = null;
+      }
+
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+      }
+    }
+
+    // Clear Text
+    function clearText() {
+      finalTranscript = '';
+      finalSpan.textContent = '';
+      interimSpan.textContent = '';
+      displayArea.classList.add('empty');
+      updateStats();
+      showToast('Text cleared', 'success');
+    }
+
+    // Copy to Clipboard
+    async function copyToClipboard() {
+      const text = finalSpan.textContent.trim();
+
+      if (!text) {
+        showToast('Nothing to copy!', 'warning');
+        return;
+      }
+
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Copied to clipboard!', 'success');
+      } catch (err) {
+        console.error('Copy error:', err);
+        showToast('Failed to copy. Please try selecting manually.', 'error');
+      }
+    }
+
+    // Update Statistics
+    function updateStats() {
+      const text = finalSpan.textContent.trim();
+      const words = text ? text.split(/\s+/).length : 0;
+      const chars = text.length;
+
+      wordCount.textContent = words;
+      charCount.textContent = chars;
+    }
+
+    // Show Toast Notification
+    function showToast(message, type = 'success') {
+      toast.textContent = message;
+      toast.style.background = type === 'error' ? '#dc3545' :
+        type === 'warning' ? '#ffc107' : '#28a745';
+      toast.classList.add('show');
+
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 3000);
+    }
+
+    // Heartbeat Monitor - Detects if recognition gets stuck
+    function startHeartbeat() {
+      stopHeartbeat(); // Clear any existing intervals
+
+      console.log('🫀 Starting heartbeat monitor');
+      lastActivityTime = Date.now();
+
+      // Check every 10 seconds if we've received any activity
+      activityCheckInterval = setInterval(() => {
+        const timeSinceActivity = Date.now() - lastActivityTime;
+        const secondsSinceActivity = Math.floor(timeSinceActivity / 1000);
+
+        console.log(`🫀 Heartbeat check: ${secondsSinceActivity}s since last activity`);
+
+        // If no activity for 60 seconds, force restart
+        if (timeSinceActivity > 60000 && isListening) {
+          console.warn('⚠️ No activity for 60s - forcing restart!');
+          showToast('Restarting recognition...', 'warning');
+          forceRestart();
+        }
+      }, 10000); // Check every 10 seconds
+
+      // Also set a heartbeat ping every 30 seconds
+      heartbeatInterval = setInterval(() => {
+        if (isListening) {
+          console.log('🫀 Heartbeat ping - recognition should be active');
+        }
+      }, 30000);
+    }
+
+    function stopHeartbeat() {
+      if (activityCheckInterval) {
+        clearInterval(activityCheckInterval);
+        activityCheckInterval = null;
+      }
+      if (heartbeatInterval) {
+        clearInterval(heartbeatInterval);
+        heartbeatInterval = null;
+      }
+      console.log('🫀 Stopped heartbeat monitor');
+    }
+
+    // Force restart recognition
+    function forceRestart() {
+      console.log('🔄 Force restarting recognition...');
+
+      try {
+        recognition.stop();
+      } catch (e) {
+        console.log('Stop error during force restart:', e);
+      }
+
+      // Wait a bit then restart
+      setTimeout(() => {
+        if (isListening) {
+          try {
+            recognition.start();
+            lastActivityTime = Date.now();
+            console.log('✅ Force restart successful');
+          } catch (err) {
+            console.error('❌ Force restart failed:', err);
+            // Try one more time after another delay
+            setTimeout(() => {
+              if (isListening) {
+                try {
+                  recognition.start();
+                  lastActivityTime = Date.now();
+                } catch (e) {
+                  console.error('❌ Second restart attempt failed');
+                  stopListening();
+                  showToast('Recognition failed. Please click Start again.', 'error');
+                }
+              }
+            }, 2000);
+          }
+        }
+      }, 500);
+    }
+
+    // Event Listeners
+    btnStart.addEventListener('click', startListening);
+    btnStop.addEventListener('click', stopListening);
+    btnClear.addEventListener('click', clearText);
+    btnCopy.addEventListener('click', copyToClipboard);
+
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', () => {
+      if (isListening) {
+        stopListening();
+      }
+    });
+
+    // Handle visibility change to pause/resume
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && isListening) {
+        console.log('Page hidden, maintaining recognition...');
+        // Don't stop, keep running in background
+      }
+    });
+  </script>
+
+</body>
+
+</html>
